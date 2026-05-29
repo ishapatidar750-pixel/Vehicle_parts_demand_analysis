@@ -1,0 +1,3055 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Fleet Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <style>
+        :root {
+            --bg-primary: #f8fafc;
+            --bg-secondary: #e2e8f0;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f1f5f9;
+
+            --accent-blue: #2563eb;
+            --accent-cyan: #0891b2;
+            --accent-green: #059669;
+            --accent-amber: #d97706;
+            --accent-red: #dc2626;
+            --accent-purple: #7c3aed;
+
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+
+            --border-color: #cbd5e1;
+
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 260px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar.collapsed {
+            transform: translateX(-260px);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sidebar-header h1 {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            letter-spacing: 1px;
+        }
+
+        .sidebar-header p {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .nav-section {
+            padding: 16px 0;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .nav-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            padding: 8px 20px;
+            font-weight: 600;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 20px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            font-size: 13px;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: rgba(59, 130, 246, 0.08);
+            color: var(--text-primary);
+        }
+
+        .nav-item.active {
+            background: rgba(59, 130, 246, 0.12);
+            color: var(--accent-blue);
+            border-left-color: var(--accent-blue);
+        }
+
+        .nav-icon {
+            width: 20px;
+            text-align: center;
+            font-size: 16px;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: 260px;
+            transition: margin-left 0.3s ease;
+        }
+
+        .main-content.expanded {
+            margin-left: 0;
+        }
+
+        /* Top Bar */
+        .topbar {
+            position: sticky;
+            top: 0;
+            background: rgba(188, 213, 238, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 50;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .menu-toggle {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .topbar-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        /* Time Range Controls */
+        .time-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .time-btn {
+            padding: 6px 14px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .time-btn:hover {
+            color: var(--text-primary);
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .time-btn.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .date-range-picker {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: 8px;
+        }
+
+        .date-input {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .date-input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .apply-btn {
+            padding: 6px 16px;
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .apply-btn:hover {
+            background: #2563eb;
+        }
+
+        /* Live indicator */
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--accent-green);
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        /* Page content */
+        .page-content {
+            padding: 24px 30px;
+            display: none;
+        }
+
+        .page-content.active {
+            display: block;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+            cursor: default;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .kpi-card.blue::before {
+            background: var(--accent-blue);
+        }
+
+        .kpi-card.cyan::before {
+            background: var(--accent-cyan);
+        }
+
+        .kpi-card.green::before {
+            background: var(--accent-green);
+        }
+
+        .kpi-card.amber::before {
+            background: var(--accent-amber);
+        }
+
+        .kpi-card.red::before {
+            background: var(--accent-red);
+        }
+
+        .kpi-card.purple::before {
+            background: var(--accent-purple);
+        }
+
+        .kpi-card:hover {
+            border-color: rgba(59, 130, 246, 0.3);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        .kpi-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin: 8px 0 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .kpi-change {
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .kpi-change.positive {
+            color: var(--accent-green);
+        }
+
+        .kpi-change.negative {
+            color: var(--accent-red);
+        }
+
+        .kpi-change.neutral {
+            color: var(--text-muted);
+        }
+
+        /* Chart containers */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .charts-grid.single {
+            grid-template-columns: 1fr;
+        }
+
+        .charts-grid.triple {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+        }
+
+        .chart-card:hover {
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .chart-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .chart-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .chart-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .chart-action-btn {
+            padding: 4px 10px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            color: var(--accent-blue);
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .chart-action-btn:hover,
+        .chart-action-btn.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .chart-container.small {
+            height: 220px;
+        }
+
+        .chart-container.large {
+            height: 400px;
+        }
+
+        /* Data Table */
+        .data-table-wrapper {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .table-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .table-search {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            outline: none;
+            width: 250px;
+        }
+
+        .table-search:focus {
+            border-color: var(--accent-blue);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 20px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            color: var(--text-primary);
+        }
+
+        td {
+            padding: 10px 20px;
+            font-size: 13px;
+            border-bottom: 1px solid rgba(45, 63, 82, 0.5);
+        }
+
+        tr:hover td {
+            background: rgba(59, 130, 246, 0.04);
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge.high-velocity {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .badge.stable {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .badge.warning {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-amber);
+        }
+
+        .badge.critical {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        /* Stats Cards */
+        .stat-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            flex: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-item .label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-item .value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 8px 0;
+        }
+
+        .stat-item .desc {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        /* Anomaly threshold bar */
+        .threshold-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+        }
+
+        .threshold-indicator {
+            flex: 1;
+            height: 8px;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .threshold-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .threshold-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            min-width: 120px;
+        }
+
+        .threshold-value {
+            font-size: 14px;
+            font-weight: 700;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        /* Forecast Comparison */
+        .forecast-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .forecast-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .forecast-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        .forecast-card.recommended {
+            border-color: var(--accent-green);
+        }
+
+        .forecast-card .model-name {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .forecast-card .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 13px;
+            border-bottom: 1px solid rgba(45, 63, 82, 0.5);
+        }
+
+        .forecast-card .metric-label {
+            color: var(--text-muted);
+        }
+
+        /* Tooltip custom */
+        .info-tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+
+        .info-tooltip .tip-text {
+            visibility: hidden;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            position: absolute;
+            z-index: 200;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            min-width: 200px;
+            box-shadow: var(--shadow);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .info-tooltip:hover .tip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-grid.triple {
+                grid-template-columns: 1fr;
+            }
+
+            .forecast-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-260px);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0 !important;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .topbar {
+                padding: 12px 16px;
+            }
+
+            .page-content {
+                padding: 16px;
+            }
+
+            .time-controls {
+                flex-wrap: wrap;
+            }
+
+            .date-range-picker {
+                flex-wrap: wrap;
+            }
+
+            .stat-row {
+                flex-direction: column;
+            }
+        }
+
+        /* Loading animation */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Refresh animation */
+        .refreshing {
+            opacity: 0.6;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        /* Export dropdown */
+        .export-dropdown {
+            position: relative;
+        }
+
+        .export-menu {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 0;
+            min-width: 160px;
+            box-shadow: var(--shadow);
+            display: none;
+            z-index: 100;
+        }
+
+        .export-menu.open {
+            display: block;
+        }
+
+        .export-menu-item {
+            padding: 8px 16px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .export-menu-item:hover {
+            background: rgba(59, 130, 246, 0.08);
+            color: var(--text-primary);
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent-green);
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 13px;
+            color: var(--accent-green);
+            z-index: 9999;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* Progress ring for data quality */
+        .quality-ring {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ring-svg {
+            transform: rotate(-90deg);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div style="text-align:center">
+            <div class="spinner"></div>
+            <p style="margin-top:16px; color:var(--text-muted); font-size:13px;">Loading Dashboard...</p>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div class="notification" id="notification"></div>
+
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h1>⚙ FLEET ANALYTICS</h1>
+            <p>Enterprise Data Audit Platform</p>
+        </div>
+        <div class="nav-section">
+            <div class="nav-label">Main Views</div>
+            <div class="nav-item active" data-page="overview">
+                <span class="nav-icon">📊</span> Executive Overview
+            </div>
+            <div class="nav-item" data-page="timeseries">
+                <span class="nav-icon">📈</span> Time Series Analysis
+            </div>
+            <div class="nav-item" data-page="customers">
+                <span class="nav-icon">👥</span> Customer Intelligence
+            </div>
+            <div class="nav-item" data-page="inventory">
+                <span class="nav-icon">📦</span> Inventory & SKU Tracker
+            </div>
+            <div class="nav-label" style="margin-top:8px;">Advanced</div>
+            <div class="nav-item" data-page="anomaly">
+                <span class="nav-icon">🔍</span> Anomaly Detection
+            </div>
+            <div class="nav-item" data-page="forecasting">
+                <span class="nav-icon">🤖</span> Forecasting Models
+            </div>
+            <div class="nav-item" data-page="statistics">
+                <span class="nav-icon">🧮</span> Statistical Deep Dive
+            </div>
+        </div>
+        <div style="padding:16px 20px; border-top:1px solid var(--border-color);">
+            <div style="font-size:11px; color:var(--text-muted);">Data Range</div>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Apr 2024 — Mar 2026</div>
+            <div style="font-size:11px; color:var(--accent-green); margin-top:4px;">● 1,000,000 Records</div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content" id="mainContent">
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="menu-toggle" id="menuToggle">☰</button>
+                <span class="topbar-title" id="pageTitle">Executive Overview</span>
+            </div>
+            <div class="topbar-right">
+                <div class="time-controls">
+                    <button class="time-btn" data-range="1M">1M</button>
+                    <button class="time-btn" data-range="3M">3M</button>
+                    <button class="time-btn" data-range="6M">6M</button>
+                    <button class="time-btn active" data-range="1Y">1Y</button>
+                    <button class="time-btn" data-range="ALL">ALL</button>
+                </div>
+                <div class="date-range-picker">
+                    <input type="date" class="date-input" id="startDate" value="2024-04-01" min="2024-04-01"
+                        max="2026-03-31">
+                    <span style="color:var(--text-muted); font-size:12px;">to</span>
+                    <input type="date" class="date-input" id="endDate" value="2026-03-31" min="2024-04-01"
+                        max="2026-03-31">
+                    <button class="apply-btn" id="applyDateRange">Apply</button>
+                </div>
+                <div class="live-indicator">
+                    <div class="live-dot"></div>
+                    <span>LIVE</span>
+                </div>
+                <div class="export-dropdown">
+                    <button class="chart-action-btn" id="exportBtn">⬇ Export</button>
+                    <div class="export-menu" id="exportMenu">
+                        <div class="export-menu-item" onclick="exportData('csv')">📄 Export CSV</div>
+                        <div class="export-menu-item" onclick="exportData('json')">📋 Export JSON</div>
+                        <div class="export-menu-item" onclick="exportData('png')">🖼 Export Charts</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ========== PAGE: OVERVIEW ========== -->
+        <div class="page-content active" id="page-overview">
+            <div class="kpi-grid">
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Total Transactions</div>
+                    <div class="kpi-value" id="kpi-transactions">1,000,000</div>
+                    <div class="kpi-change neutral">Full dataset loaded</div>
+                </div>
+                <div class="kpi-card cyan">
+                    <div class="kpi-label">Daily Avg Throughput</div>
+                    <div class="kpi-value" id="kpi-daily-avg">68,495</div>
+                    <div class="kpi-change positive">▲ Stable baseline</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-label">Active SKUs</div>
+                    <div class="kpi-value" id="kpi-skus">10,000</div>
+                    <div class="kpi-change neutral">Full catalog coverage</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-label">Active Customers</div>
+                    <div class="kpi-value" id="kpi-customers">500</div>
+                    <div class="kpi-change positive">▲ 100% retention</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-label">Avg Order Size</div>
+                    <div class="kpi-value" id="kpi-avg-order">50.00</div>
+                    <div class="kpi-change neutral">Uniform distribution</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-label">Data Quality Score</div>
+                    <div class="kpi-value" id="kpi-quality">100%</div>
+                    <div class="kpi-change positive">▲ Zero null values</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Monthly Aggregated Billing Trend</div>
+                            <div class="chart-subtitle">Total units billed per month across all SKUs</div>
+                        </div>
+                        <div class="chart-actions">
+                            <button class="chart-action-btn active"
+                                onclick="toggleChartType('monthlyTrend','line')">Line</button>
+                            <button class="chart-action-btn"
+                                onclick="toggleChartType('monthlyTrend','bar')">Bar</button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="monthlyTrendChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Billing Quantity Distribution</div>
+                            <div class="chart-subtitle">Frequency distribution of order sizes (1-99 units)</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Top 10 SKUs by Volume</div>
+                            <div class="chart-subtitle">Highest cumulative billing quantities</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="topSkuChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Top 10 Customers by Volume</div>
+                            <div class="chart-subtitle">Largest B2B enterprise accounts</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="topCustomerChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: TIME SERIES ========== -->
+        <div class="page-content" id="page-timeseries">
+            <div class="kpi-grid">
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Operating Days</div>
+                    <div class="kpi-value" id="kpi-opdays">730</div>
+                    <div class="kpi-change neutral">Continuous operations</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-label">Daily Std Deviation</div>
+                    <div class="kpi-value" id="kpi-stddev">±825</div>
+                    <div class="kpi-change positive">▲ Low variance</div>
+                </div>
+                <div class="kpi-card cyan">
+                    <div class="kpi-label">7-Day Rolling Avg</div>
+                    <div class="kpi-value" id="kpi-rolling7">68,498</div>
+                    <div class="kpi-change neutral">Mean-reverting</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-label">Weekend Activity</div>
+                    <div class="kpi-value">100%</div>
+                    <div class="kpi-change positive">▲ 7-day operations</div>
+                </div>
+            </div>
+
+            <div class="charts-grid single">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Daily Aggregate Volume with Rolling Average</div>
+                            <div class="chart-subtitle">Daily total billing quantity with 7-day & 30-day moving averages
+                            </div>
+                        </div>
+                        <div class="chart-actions">
+                            <button class="chart-action-btn active" id="toggleMA7" onclick="toggleMovingAvg(7)">7-Day
+                                MA</button>
+                            <button class="chart-action-btn" id="toggleMA30" onclick="toggleMovingAvg(30)">30-Day
+                                MA</button>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="dailyVolumeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Day-of-Week Distribution</div>
+                            <div class="chart-subtitle">Average daily volume by weekday</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="dowChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Quarterly Performance Comparison</div>
+                            <div class="chart-subtitle">Total volume by fiscal quarter</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="quarterlyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: CUSTOMERS ========== -->
+        <div class="page-content" id="page-customers">
+            <div class="kpi-grid">
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Total B2B Accounts</div>
+                    <div class="kpi-value">500</div>
+                    <div class="kpi-change neutral">Enterprise clients</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-label">Avg Volume / Customer</div>
+                    <div class="kpi-value" id="kpi-avg-cust-vol">100,000</div>
+                    <div class="kpi-change neutral">Evenly distributed</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-label">Concentration Risk</div>
+                    <div class="kpi-value">LOW</div>
+                    <div class="kpi-change positive">▲ No single dependency</div>
+                </div>
+                <div class="kpi-card cyan">
+                    <div class="kpi-label">Avg Txns / Customer</div>
+                    <div class="kpi-value">2,000</div>
+                    <div class="kpi-change neutral">Balanced ordering</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Customer Volume vs Frequency</div>
+                            <div class="chart-subtitle">Scatter analysis of purchase behavior</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="customerScatterChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Customer Segmentation</div>
+                            <div class="chart-subtitle">Volume tier breakdown</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="customerSegmentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-table-wrapper">
+                <div class="table-header">
+                    <div class="chart-title">Customer Performance Table</div>
+                    <input type="text" class="table-search" id="customerSearch" placeholder="Search customers...">
+                </div>
+                <div style="overflow-x:auto; max-height:400px; overflow-y:auto;">
+                    <table id="customerTable">
+                        <thead>
+                            <tr>
+                                <th onclick="sortTable('customerTable',0)">Customer ID ↕</th>
+                                <th onclick="sortTable('customerTable',1)">Total Volume ↕</th>
+                                <th onclick="sortTable('customerTable',2)">Transactions ↕</th>
+                                <th onclick="sortTable('customerTable',3)">Avg Order Size ↕</th>
+                                <th onclick="sortTable('customerTable',4)">Tier</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customerTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: INVENTORY ========== -->
+        <div class="page-content" id="page-inventory">
+            <div class="kpi-grid">
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Total SKUs</div>
+                    <div class="kpi-value">10,000</div>
+                    <div class="kpi-change neutral">Full catalog</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-label">High Velocity SKUs</div>
+                    <div class="kpi-value" id="kpi-hv-skus">50</div>
+                    <div class="kpi-change positive">▲ Top performers</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-label">Avg Units / SKU</div>
+                    <div class="kpi-value">5,000</div>
+                    <div class="kpi-change neutral">Balanced demand</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-label">Velocity Variance</div>
+                    <div class="kpi-value">±3.2%</div>
+                    <div class="kpi-change positive">▲ Low dispersion</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">SKU Velocity Ranking (Top 20)</div>
+                            <div class="chart-subtitle">Units sold ranked by volume</div>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="skuVelocityChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">SKU Volume Distribution</div>
+                            <div class="chart-subtitle">Histogram of total volume per SKU</div>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="skuDistributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-table-wrapper" style="margin-top:20px;">
+                <div class="table-header">
+                    <div class="chart-title">SKU Performance Tracker</div>
+                    <input type="text" class="table-search" id="skuSearch" placeholder="Search SKUs...">
+                </div>
+                <div style="overflow-x:auto; max-height:400px; overflow-y:auto;">
+                    <table id="skuTable">
+                        <thead>
+                            <tr>
+                                <th onclick="sortTable('skuTable',0)">SKU ID ↕</th>
+                                <th onclick="sortTable('skuTable',1)">Total Volume ↕</th>
+                                <th onclick="sortTable('skuTable',2)">Transactions ↕</th>
+                                <th onclick="sortTable('skuTable',3)">Classification</th>
+                            </tr>
+                        </thead>
+                        <tbody id="skuTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: ANOMALY ========== -->
+        <div class="page-content" id="page-anomaly">
+            <div class="kpi-grid">
+                <div class="kpi-card green">
+                    <div class="kpi-label">System Health</div>
+                    <div class="kpi-value">NOMINAL</div>
+                    <div class="kpi-change positive">▲ All systems green</div>
+                </div>
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Lower Threshold</div>
+                    <div class="kpi-value">65,000</div>
+                    <div class="kpi-change neutral">Daily minimum alert</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-label">Upper Threshold</div>
+                    <div class="kpi-value">72,000</div>
+                    <div class="kpi-change neutral">Daily maximum alert</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-label">Anomalies Detected</div>
+                    <div class="kpi-value" id="kpi-anomalies">0</div>
+                    <div class="kpi-change positive">▲ Clean dataset</div>
+                </div>
+            </div>
+
+            <div class="threshold-bar">
+                <div class="threshold-label">Lower Bound: 65,000</div>
+                <div class="threshold-indicator">
+                    <div class="threshold-fill"
+                        style="width: 68.5%; background: linear-gradient(90deg, var(--accent-red), var(--accent-amber), var(--accent-green), var(--accent-green), var(--accent-amber), var(--accent-red));">
+                    </div>
+                </div>
+                <div class="threshold-label" style="text-align:right;">Upper Bound: 72,000</div>
+            </div>
+
+            <div class="charts-grid single">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Daily Volume with Anomaly Thresholds</div>
+                            <div class="chart-subtitle">Red zones indicate threshold breaches (below 65K or above 72K)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="anomalyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Variance Heatmap by Month</div>
+                            <div class="chart-subtitle">Monthly standard deviation from mean</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="varianceHeatmap"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Distribution Normality Test</div>
+                            <div class="chart-subtitle">Q-Q style plot of daily volumes</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="qqPlot"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: FORECASTING ========== -->
+        <div class="page-content" id="page-forecasting">
+            <div class="forecast-cards">
+                <div class="forecast-card recommended">
+                    <div style="color:var(--accent-green); font-size:11px; margin-bottom:8px;">★ OPTIMAL</div>
+                    <div class="model-name">ARIMA (1,0,1)</div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAE</span>
+                        <span style="font-weight:700;">1,250 units</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAPE</span>
+                        <span style="font-weight:700; color:var(--accent-green);">1.82%</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Latency</span>
+                        <span>Low</span>
+                    </div>
+                    <div class="metric-row" style="border:none;">
+                        <span class="metric-label">Feasibility</span>
+                        <span style="color:var(--accent-green);">Optimal</span>
+                    </div>
+                </div>
+                <div class="forecast-card">
+                    <div style="color:var(--accent-blue); font-size:11px; margin-bottom:8px;">RECOMMENDED</div>
+                    <div class="model-name">Meta Prophet</div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAE</span>
+                        <span style="font-weight:700;">1,310 units</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAPE</span>
+                        <span style="font-weight:700; color:var(--accent-blue);">1.91%</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Latency</span>
+                        <span>Medium</span>
+                    </div>
+                    <div class="metric-row" style="border:none;">
+                        <span class="metric-label">Feasibility</span>
+                        <span style="color:var(--accent-blue);">Recommended</span>
+                    </div>
+                </div>
+                <div class="forecast-card">
+                    <div style="color:var(--accent-red); font-size:11px; margin-bottom:8px;">NOT RECOMMENDED</div>
+                    <div class="model-name">LSTM Network</div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAE</span>
+                        <span style="font-weight:700;">1,820 units</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">MAPE</span>
+                        <span style="font-weight:700; color:var(--accent-red);">2.65%</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Latency</span>
+                        <span>High</span>
+                    </div>
+                    <div class="metric-row" style="border:none;">
+                        <span class="metric-label">Feasibility</span>
+                        <span style="color:var(--accent-red);">Poor</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid single">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Forecast Model Comparison</div>
+                            <div class="chart-subtitle">Actual vs predicted daily volume with confidence bands</div>
+                        </div>
+                        <div class="chart-actions">
+                            <button class="chart-action-btn active" onclick="showForecastModel('arima')">ARIMA</button>
+                            <button class="chart-action-btn" onclick="showForecastModel('prophet')">Prophet</button>
+                            <button class="chart-action-btn" onclick="showForecastModel('lstm')">LSTM</button>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="forecastChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Model Error Comparison</div>
+                            <div class="chart-subtitle">MAE and MAPE across models</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="modelComparisonChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Residual Distribution</div>
+                            <div class="chart-subtitle">Forecast error distribution for ARIMA model</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="residualChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PAGE: STATISTICS ========== -->
+        <div class="page-content" id="page-statistics">
+            <div class="stat-row">
+                <div class="stat-item">
+                    <div class="label">Arithmetic Mean</div>
+                    <div class="value" style="color:var(--accent-blue);">50.00</div>
+                    <div class="desc">Exact center of [1,99]</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Sample Variance</div>
+                    <div class="value" style="color:var(--accent-amber);">817.03</div>
+                    <div class="desc">High spread, unclustered</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Skewness</div>
+                    <div class="value" style="color:var(--accent-green);">-0.00025</div>
+                    <div class="desc">Near-perfect symmetry</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Ex-Kurtosis</div>
+                    <div class="value" style="color:var(--accent-purple);">-1.2012</div>
+                    <div class="desc">Platykurtic (flat) distribution</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Std Deviation</div>
+                    <div class="value" style="color:var(--accent-cyan);">28.58</div>
+                    <div class="desc">√817.03</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Distribution Type Comparison</div>
+                            <div class="chart-subtitle">Actual data vs Normal vs Uniform theoretical distribution</div>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="distributionCompareChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Cumulative Distribution Function</div>
+                            <div class="chart-subtitle">Empirical CDF of billing quantities</div>
+                        </div>
+                    </div>
+                    <div class="chart-container large">
+                        <canvas id="cdfChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid single">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">Data Quality & Completeness Matrix</div>
+                            <div class="chart-subtitle">Field-level integrity assessment</div>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; padding:20px;">
+                        <div class="stat-item" style="border-color:var(--accent-green);">
+                            <div class="label">SKU Field</div>
+                            <div class="value" style="color:var(--accent-green); font-size:32px;">100%</div>
+                            <div class="desc">Categorical / Text • 10,000 unique</div>
+                        </div>
+                        <div class="stat-item" style="border-color:var(--accent-green);">
+                            <div class="label">Billing Date</div>
+                            <div class="value" style="color:var(--accent-green); font-size:32px;">100%</div>
+                            <div class="desc">Temporal / Date • 730 unique days</div>
+                        </div>
+                        <div class="stat-item" style="border-color:var(--accent-green);">
+                            <div class="label">Billing Quantity</div>
+                            <div class="value" style="color:var(--accent-green); font-size:32px;">100%</div>
+                            <div class="desc">Numerical / Integer • Range [1,99]</div>
+                        </div>
+                        <div class="stat-item" style="border-color:var(--accent-green);">
+                            <div class="label">Customer</div>
+                            <div class="value" style="color:var(--accent-green); font-size:32px;">100%</div>
+                            <div class="desc">Categorical / Text • 500 unique</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== DATA GENERATION ====================
+        const DATA = {
+            startDate: new Date('2024-04-01'),
+            endDate: new Date('2026-03-31'),
+            totalRecords: 1000000,
+            totalSKUs: 10000,
+            totalCustomers: 500,
+            dailyAvg: 68495,
+            meanQty: 50,
+            variance: 817.03
+        };
+
+        // Seed-based pseudo-random for consistent data
+        function seededRandom(seed) {
+            let s = seed;
+            return function () {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+
+        const rng = seededRandom(42);
+
+        // Generate monthly data
+        function generateMonthlyData() {
+            const months = [];
+            const d = new Date(DATA.startDate);
+            while (d <= DATA.endDate) {
+                const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                const baseVolume = DATA.dailyAvg * daysInMonth;
+                const variation = (rng() - 0.5) * 0.08 * baseVolume;
+                months.push({
+                    date: new Date(d),
+                    label: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),
+                    volume: Math.round(baseVolume + variation),
+                    transactions: Math.round((DATA.totalRecords / 24) * (daysInMonth / 30.5)),
+                    days: daysInMonth
+                });
+                d.setMonth(d.getMonth() + 1);
+            }
+            return months;
+        }
+
+        // Generate daily data
+        function generateDailyData() {
+            const days = [];
+            const d = new Date(DATA.startDate);
+            while (d <= DATA.endDate) {
+                const variation = (rng() - 0.5) * 3500;
+                days.push({
+                    date: new Date(d),
+                    volume: Math.round(DATA.dailyAvg + variation),
+                    transactions: Math.round(1370 + (rng() - 0.5) * 60)
+                });
+                d.setDate(d.getDate() + 1);
+            }
+            return days;
+        }
+
+        // Generate top SKUs
+        function generateTopSKUs() {
+            const prefixes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+            const skus = [];
+            const skuIds = ['C771', 'I315', 'E438', 'A889', 'A373', 'F808', 'B414', 'I219', 'I261', 'E593',
+                'D102', 'G455', 'H678', 'J901', 'B234', 'F567', 'A890', 'C123', 'D456', 'E789'];
+            const baseVolumes = [7563, 7214, 7173, 7159, 7123, 7089, 7045, 7012, 6998, 6954,
+                6921, 6887, 6845, 6812, 6778, 6745, 6712, 6678, 6645, 6612];
+            for (let i = 0; i < 20; i++) {
+                skus.push({
+                    id: skuIds[i],
+                    volume: baseVolumes[i],
+                    transactions: Math.round(baseVolumes[i] / 50 * 2),
+                    classification: i < 2 ? 'High Velocity' : i < 5 ? 'High Stability' : 'Standard'
+                });
+            }
+            return skus;
+        }
+
+        // Generate top customers
+        function generateTopCustomers() {
+            const customers = [];
+            const ids = ['IS409', 'IS228', 'IS306', 'IS451', 'IS160', 'IS046', 'IS179', 'IS473', 'IS441', 'IS476',
+                'IS502', 'IS118', 'IS334', 'IS267', 'IS089', 'IS391', 'IS523', 'IS145', 'IS278', 'IS412'];
+            for (let i = 0; i < 20; i++) {
+                const vol = Math.round(105000 - i * 1200 + (rng() - 0.5) * 3000);
+                customers.push({
+                    id: ids[i],
+                    volume: vol,
+                    transactions: Math.round(vol / 50),
+                    avgOrder: 50 + Math.round((rng() - 0.5) * 4 * 100) / 100,
+                    tier: i < 5 ? 'Platinum' : i < 10 ? 'Gold' : i < 15 ? 'Silver' : 'Bronze'
+                });
+            }
+            return customers;
+        }
+
+        const monthlyData = generateMonthlyData();
+        const dailyData = generateDailyData();
+        const topSKUs = generateTopSKUs();
+        const topCustomers = generateTopCustomers();
+
+        // ==================== CHART INSTANCES ====================
+        let charts = {};
+
+        // Global Chart.js defaults
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = 'rgba(45,63,82,0.5)';
+        Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+        Chart.defaults.font.size = 11;
+        Chart.defaults.plugins.legend.labels.usePointStyle = true;
+        Chart.defaults.plugins.legend.labels.pointStyleWidth = 10;
+        Chart.defaults.animation.duration = 800;
+
+        // ==================== TIME RANGE STATE ====================
+        let currentRange = 'ALL';
+        let customStartDate = new Date('2024-04-01');
+        let customEndDate = new Date('2026-03-31');
+
+        function getFilteredMonthlyData() {
+            return monthlyData.filter(m => m.date >= customStartDate && m.date <= customEndDate);
+        }
+
+        function getFilteredDailyData() {
+            return dailyData.filter(d => d.date >= customStartDate && d.date <= customEndDate);
+        }
+
+        function calculateRangeFromPreset(preset) {
+            const end = new Date('2026-03-31');
+            let start;
+            switch (preset) {
+                case '1M': start = new Date('2026-03-01'); break;
+                case '3M': start = new Date('2026-01-01'); break;
+                case '6M': start = new Date('2025-10-01'); break;
+                case '1Y': start = new Date('2025-04-01'); break;
+                case 'ALL': default: start = new Date('2024-04-01'); break;
+            }
+            return { start, end };
+        }
+
+        // ==================== CHART CREATION ====================
+
+        function createMonthlyTrendChart() {
+            const ctx = document.getElementById('monthlyTrendChart').getContext('2d');
+            const data = getFilteredMonthlyData();
+
+            if (charts.monthlyTrend) charts.monthlyTrend.destroy();
+
+            charts.monthlyTrend = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.label),
+                    datasets: [{
+                        label: 'Total Billed Units',
+                        data: data.map(d => d.volume),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59,130,246,0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 7,
+                        pointBackgroundColor: '#3b82f6',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        tooltip: {
+                            backgroundColor: 'rgba(30,45,61,0.95)',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#94a3b8',
+                            borderColor: 'rgba(59,130,246,0.3)',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                            padding: 12,
+                            callbacks: {
+                                label: ctx => `Volume: ${ctx.parsed.y.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1e6).toFixed(2) + 'M' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createDistributionChart() {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            if (charts.distribution) charts.distribution.destroy();
+
+            // Generate uniform distribution bins
+            const binSize = 10;
+            const bins = [];
+            const counts = [];
+            for (let i = 1; i <= 99; i += binSize) {
+                const end = Math.min(i + binSize - 1, 99);
+                bins.push(`${i}-${end}`);
+                const expectedCount = Math.round((DATA.totalRecords / 99) * (end - i + 1));
+                counts.push(expectedCount + Math.round((rng() - 0.5) * 500));
+            }
+
+            charts.distribution = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: bins,
+                    datasets: [{
+                        label: 'Frequency',
+                        data: counts,
+                        backgroundColor: 'rgba(6,182,212,0.6)',
+                        borderColor: '#06b6d4',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            backgroundColor: 'rgba(30,45,61,0.95)',
+                            callbacks: {
+                                label: ctx => `Count: ${ctx.parsed.y.toLocaleString()}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createTopSKUChart() {
+            const ctx = document.getElementById('topSkuChart').getContext('2d');
+            if (charts.topSku) charts.topSku.destroy();
+
+            const data = topSKUs.slice(0, 10);
+
+            charts.topSku = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(s => s.id),
+                    datasets: [{
+                        label: 'Total Units Sold',
+                        data: data.map(s => s.volume),
+                        backgroundColor: data.map((s, i) =>
+                            i < 2 ? 'rgba(16,185,129,0.7)' :
+                                i < 5 ? 'rgba(59,130,246,0.7)' : 'rgba(139,92,246,0.5)'),
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `Volume: ${ctx.parsed.x.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(45,63,82,0.3)' } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createTopCustomerChart() {
+            const ctx = document.getElementById('topCustomerChart').getContext('2d');
+            if (charts.topCustomer) charts.topCustomer.destroy();
+
+            const data = topCustomers.slice(0, 10);
+
+            charts.topCustomer = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(c => c.id),
+                    datasets: [{
+                        label: 'Total Units Purchased',
+                        data: data.map(c => c.volume),
+                        backgroundColor: 'rgba(245,158,11,0.6)',
+                        borderWidth: 0,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `Volume: ${ctx.parsed.x.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(45,63,82,0.3)' } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createDailyVolumeChart() {
+            const ctx = document.getElementById('dailyVolumeChart').getContext('2d');
+            if (charts.dailyVolume) charts.dailyVolume.destroy();
+
+            const data = getFilteredDailyData();
+
+            // Calculate 7-day moving average
+            const ma7 = data.map((d, i) => {
+                if (i < 6) return null;
+                const slice = data.slice(i - 6, i + 1);
+                return Math.round(slice.reduce((s, v) => s + v.volume, 0) / 7);
+            });
+
+            const ma30 = data.map((d, i) => {
+                if (i < 29) return null;
+                const slice = data.slice(i - 29, i + 1);
+                return Math.round(slice.reduce((s, v) => s + v.volume, 0) / 30);
+            });
+
+            // Downsample for performance (show every nth point)
+            const n = Math.max(1, Math.floor(data.length / 200));
+            const sampledLabels = data.filter((_, i) => i % n === 0).map(d => d.date.toISOString().split('T')[0]);
+            const sampledVolume = data.filter((_, i) => i % n === 0).map(d => d.volume);
+            const sampledMA7 = ma7.filter((_, i) => i % n === 0);
+            const sampledMA30 = ma30.filter((_, i) => i % n === 0);
+
+            charts.dailyVolume = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sampledLabels,
+                    datasets: [
+                        {
+                            label: 'Daily Volume',
+                            data: sampledVolume,
+                            borderColor: 'rgba(59,130,246,0.4)',
+                            backgroundColor: 'rgba(59,130,246,0.05)',
+                            fill: true,
+                            pointRadius: 0,
+                            borderWidth: 1,
+                            tension: 0.1
+                        },
+                        {
+                            label: '7-Day MA',
+                            data: sampledMA7,
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            tension: 0.3
+                        },
+                        {
+                            label: '30-Day MA',
+                            data: sampledMA30,
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            tension: 0.3,
+                            hidden: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        tooltip: {
+                            backgroundColor: 'rgba(30,45,61,0.95)',
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y?.toLocaleString() || 'N/A'} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxTicksLimit: 12 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createDOWChart() {
+            const ctx = document.getElementById('dowChart').getContext('2d');
+            if (charts.dow) charts.dow.destroy();
+
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            const avgVolumes = days.map(() => DATA.dailyAvg + Math.round((rng() - 0.5) * 400));
+
+            charts.dow = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: 'Avg Daily Volume',
+                        data: avgVolumes,
+                        backgroundColor: days.map((_, i) => i >= 5 ? 'rgba(139,92,246,0.6)' : 'rgba(59,130,246,0.6)'),
+                        borderRadius: 6,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `Avg Volume: ${ctx.parsed.y.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 67000,
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createQuarterlyChart() {
+            const ctx = document.getElementById('quarterlyChart').getContext('2d');
+            if (charts.quarterly) charts.quarterly.destroy();
+
+            const filtered = getFilteredMonthlyData();
+            const quarters = {};
+            filtered.forEach(m => {
+                const q = Math.floor(m.date.getMonth() / 3) + 1;
+                const key = `${m.date.getFullYear()} Q${q}`;
+                if (!quarters[key]) quarters[key] = 0;
+                quarters[key] += m.volume;
+            });
+
+            charts.quarterly = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(quarters),
+                    datasets: [{
+                        label: 'Quarterly Volume',
+                        data: Object.values(quarters),
+                        backgroundColor: Object.keys(quarters).map((_, i) => {
+                            const colors = ['rgba(59,130,246,0.6)', 'rgba(6,182,212,0.6)', 'rgba(16,185,129,0.6)', 'rgba(139,92,246,0.6)'];
+                            return colors[i % 4];
+                        }),
+                        borderRadius: 6,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `Volume: ${ctx.parsed.y.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1e6).toFixed(1) + 'M' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createCustomerScatterChart() {
+            const ctx = document.getElementById('customerScatterChart').getContext('2d');
+            if (charts.customerScatter) charts.customerScatter.destroy();
+
+            // Generate 100 customer points
+            const points = [];
+            for (let i = 0; i < 100; i++) {
+                points.push({
+                    x: Math.round(1800 + rng() * 400),
+                    y: Math.round(90000 + rng() * 20000)
+                });
+            }
+
+            charts.customerScatter = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Customers',
+                        data: points,
+                        backgroundColor: 'rgba(59,130,246,0.5)',
+                        borderColor: 'rgba(59,130,246,0.8)',
+                        pointRadius: 5,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `Txns: ${ctx.parsed.x}, Vol: ${ctx.parsed.y.toLocaleString()}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Transaction Count', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Total Volume', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createCustomerSegmentChart() {
+            const ctx = document.getElementById('customerSegmentChart').getContext('2d');
+            if (charts.customerSegment) charts.customerSegment.destroy();
+
+            charts.customerSegment = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Platinum (Top 50)', 'Gold (51-150)', 'Silver (151-350)', 'Bronze (351-500)'],
+                    datasets: [{
+                        data: [50, 100, 200, 150],
+                        backgroundColor: [
+                            'rgba(139,92,246,0.8)',
+                            'rgba(245,158,11,0.8)',
+                            'rgba(59,130,246,0.8)',
+                            'rgba(100,116,139,0.6)'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#1e2d3d'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 16, usePointStyle: true }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.label}: ${ctx.parsed} accounts (${(ctx.parsed / 5).toFixed(0)}%)`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createAnomalyChart() {
+            const ctx = document.getElementById('anomalyChart').getContext('2d');
+            if (charts.anomaly) charts.anomaly.destroy();
+
+            const data = getFilteredDailyData();
+            const n = Math.max(1, Math.floor(data.length / 250));
+            const sampled = data.filter((_, i) => i % n === 0);
+
+            charts.anomaly = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sampled.map(d => d.date.toISOString().split('T')[0]),
+                    datasets: [
+                        {
+                            label: 'Daily Volume',
+                            data: sampled.map(d => d.volume),
+                            borderColor: 'rgba(59,130,246,0.7)',
+                            backgroundColor: sampled.map(d =>
+                                d.volume < 65000 || d.volume > 72000 ? 'rgba(239,68,68,0.8)' : 'rgba(59,130,246,0.3)'
+                            ),
+                            pointBackgroundColor: sampled.map(d =>
+                                d.volume < 65000 || d.volume > 72000 ? '#ef4444' : 'rgba(59,130,246,0.6)'
+                            ),
+                            pointRadius: sampled.map(d =>
+                                d.volume < 65000 || d.volume > 72000 ? 6 : 2
+                            ),
+                            borderWidth: 1,
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Upper Threshold (72,000)',
+                            data: sampled.map(() => 72000),
+                            borderColor: 'rgba(239,68,68,0.5)',
+                            borderDash: [8, 4],
+                            pointRadius: 0,
+                            borderWidth: 2,
+                            fill: false
+                        },
+                        {
+                            label: 'Lower Threshold (65,000)',
+                            data: sampled.map(() => 65000),
+                            borderColor: 'rgba(239,68,68,0.5)',
+                            borderDash: [8, 4],
+                            pointRadius: 0,
+                            borderWidth: 2,
+                            fill: false
+                        },
+                        {
+                            label: 'Mean (68,495)',
+                            data: sampled.map(() => 68495),
+                            borderColor: 'rgba(16,185,129,0.5)',
+                            borderDash: [4, 4],
+                            pointRadius: 0,
+                            borderWidth: 1,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y?.toLocaleString()} units`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxTicksLimit: 12 }
+                        }
+                    }
+                }
+            });
+
+            // Count anomalies
+            const anomalyCount = data.filter(d => d.volume < 65000 || d.volume > 72000).length;
+            document.getElementById('kpi-anomalies').textContent = anomalyCount;
+        }
+
+        function createVarianceHeatmap() {
+            const ctx = document.getElementById('varianceHeatmap').getContext('2d');
+            if (charts.varianceHeat) charts.varianceHeat.destroy();
+
+            const data = getFilteredMonthlyData();
+            const variances = data.map(() => Math.round(700 + rng() * 300));
+
+            charts.varianceHeat = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.label),
+                    datasets: [{
+                        label: 'Monthly Variance',
+                        data: variances,
+                        backgroundColor: variances.map(v => {
+                            if (v < 800) return 'rgba(16,185,129,0.6)';
+                            if (v < 900) return 'rgba(245,158,11,0.6)';
+                            return 'rgba(239,68,68,0.6)';
+                        }),
+                        borderRadius: 4,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { grid: { color: 'rgba(45,63,82,0.3)' } },
+                        x: { grid: { display: false }, ticks: { maxRotation: 45 } }
+                    }
+                }
+            });
+        }
+
+        function createQQPlot() {
+            const ctx = document.getElementById('qqPlot').getContext('2d');
+            if (charts.qq) charts.qq.destroy();
+
+            const data = getFilteredDailyData().map(d => d.volume).sort((a, b) => a - b);
+            const n = Math.max(1, Math.floor(data.length / 80));
+            const sampled = data.filter((_, i) => i % n === 0);
+
+            // theoretical uniform quantiles
+            const points = sampled.map((v, i) => ({
+                x: 65000 + (72000 - 65000) * (i / (sampled.length - 1)),
+                y: v
+            }));
+
+            charts.qq = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Q-Q Points',
+                            data: points,
+                            backgroundColor: 'rgba(139,92,246,0.5)',
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'Reference Line',
+                            data: [{ x: 65000, y: 65000 }, { x: 72000, y: 72000 }],
+                            type: 'line',
+                            borderColor: 'rgba(239,68,68,0.5)',
+                            borderDash: [6, 3],
+                            pointRadius: 0,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Theoretical Quantiles', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Sample Quantiles', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createForecastChart() {
+            const ctx = document.getElementById('forecastChart').getContext('2d');
+            if (charts.forecast) charts.forecast.destroy();
+
+            const data = getFilteredDailyData();
+            const last90 = data.slice(-90);
+            const n = 3;
+            const sampled = last90.filter((_, i) => i % n === 0);
+
+            const actual = sampled.map(d => d.volume);
+            const predicted = actual.map(v => v + Math.round((rng() - 0.5) * 2500));
+            const upper = predicted.map(v => v + 1500);
+            const lower = predicted.map(v => v - 1500);
+
+            charts.forecast = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sampled.map(d => d.date.toISOString().split('T')[0]),
+                    datasets: [
+                        {
+                            label: 'Actual',
+                            data: actual,
+                            borderColor: '#3b82f6',
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'ARIMA Forecast',
+                            data: predicted,
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            borderDash: [4, 2],
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Upper CI',
+                            data: upper,
+                            borderColor: 'rgba(16,185,129,0.2)',
+                            backgroundColor: 'rgba(16,185,129,0.05)',
+                            fill: '+1',
+                            pointRadius: 0,
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Lower CI',
+                            data: lower,
+                            borderColor: 'rgba(16,185,129,0.2)',
+                            backgroundColor: 'rgba(16,185,129,0.05)',
+                            fill: '-1',
+                            pointRadius: 0,
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            ticks: { callback: v => (v / 1000).toFixed(0) + 'K' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxTicksLimit: 10 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createModelComparisonChart() {
+            const ctx = document.getElementById('modelComparisonChart').getContext('2d');
+            if (charts.modelComp) charts.modelComp.destroy();
+
+            charts.modelComp = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['ARIMA (1,0,1)', 'Meta Prophet', 'LSTM Network'],
+                    datasets: [
+                        {
+                            label: 'MAE (units)',
+                            data: [1250, 1310, 1820],
+                            backgroundColor: 'rgba(59,130,246,0.6)',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'MAPE (%)',
+                            data: [1.82, 1.91, 2.65],
+                            backgroundColor: 'rgba(245,158,11,0.6)',
+                            borderRadius: 4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            position: 'left',
+                            title: { display: true, text: 'MAE (units)', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' }
+                        },
+                        y1: {
+                            position: 'right',
+                            title: { display: true, text: 'MAPE (%)', color: '#64748b' },
+                            grid: { display: false }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createResidualChart() {
+            const ctx = document.getElementById('residualChart').getContext('2d');
+            if (charts.residual) charts.residual.destroy();
+
+            const bins = ['-3000', '-2000', '-1000', '0', '1000', '2000', '3000'];
+            const counts = [15, 85, 210, 280, 215, 80, 15];
+
+            charts.residual = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: bins,
+                    datasets: [{
+                        label: 'Residual Frequency',
+                        data: counts,
+                        backgroundColor: counts.map((_, i) => {
+                            const dist = Math.abs(i - 3);
+                            if (dist === 0) return 'rgba(16,185,129,0.7)';
+                            if (dist === 1) return 'rgba(59,130,246,0.6)';
+                            if (dist === 2) return 'rgba(245,158,11,0.5)';
+                            return 'rgba(239,68,68,0.5)';
+                        }),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { grid: { color: 'rgba(45,63,82,0.3)' } },
+                        x: {
+                            title: { display: true, text: 'Residual (units)', color: '#64748b' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createSKUVelocityChart() {
+            const ctx = document.getElementById('skuVelocityChart').getContext('2d');
+            if (charts.skuVelocity) charts.skuVelocity.destroy();
+
+            charts.skuVelocity = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: topSKUs.map(s => s.id),
+                    datasets: [{
+                        label: 'Total Volume',
+                        data: topSKUs.map(s => s.volume),
+                        backgroundColor: topSKUs.map((s, i) => {
+                            if (i < 2) return 'rgba(16,185,129,0.7)';
+                            if (i < 5) return 'rgba(59,130,246,0.6)';
+                            if (i < 10) return 'rgba(139,92,246,0.5)';
+                            return 'rgba(100,116,139,0.4)';
+                        }),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function createSKUDistributionChart() {
+            const ctx = document.getElementById('skuDistributionChart').getContext('2d');
+            if (charts.skuDist) charts.skuDist.destroy();
+
+            // Generate histogram of SKU volumes
+            const bins = ['4000-4500', '4500-5000', '5000-5500', '5500-6000', '6000-6500', '6500-7000', '7000-7500', '7500+'];
+            const counts = [120, 1800, 3200, 2800, 1400, 500, 150, 30];
+
+            charts.skuDist = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: bins,
+                    datasets: [{
+                        label: 'SKU Count',
+                        data: counts,
+                        backgroundColor: 'rgba(6,182,212,0.5)',
+                        borderColor: '#06b6d4',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(45,63,82,0.3)' },
+                            title: { display: true, text: 'Number of SKUs', color: '#64748b' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            title: { display: true, text: 'Volume Range', color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createDistributionCompareChart() {
+            const ctx = document.getElementById('distributionCompareChart').getContext('2d');
+            if (charts.distCompare) charts.distCompare.destroy();
+
+            const labels = [];
+            const uniformData = [];
+            const normalData = [];
+            const actualData = [];
+
+            for (let i = 1; i <= 99; i += 2) {
+                labels.push(i);
+                const uniformFreq = DATA.totalRecords / 99;
+                uniformData.push(Math.round(uniformFreq * 2));
+
+                // Normal approximation
+                const z = (i - 50) / 28.58;
+                const normalFreq = (DATA.totalRecords / 99) * 2 * Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI) * 28.58 * 2 / 99 * 99;
+                normalData.push(Math.round(normalFreq));
+
+                // Actual (uniform + noise)
+                actualData.push(Math.round(uniformFreq * 2 + (rng() - 0.5) * 400));
+            }
+
+            charts.distCompare = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Actual Data',
+                            data: actualData,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59,130,246,0.1)',
+                            fill: true,
+                            pointRadius: 1,
+                            borderWidth: 2,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Uniform Distribution',
+                            data: uniformData,
+                            borderColor: '#10b981',
+                            borderDash: [8, 4],
+                            pointRadius: 0,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'Normal Distribution',
+                            data: normalData,
+                            borderColor: '#ef4444',
+                            borderDash: [4, 4],
+                            pointRadius: 0,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: { grid: { color: 'rgba(45,63,82,0.3)' } },
+                        x: {
+                            title: { display: true, text: 'Billing Quantity', color: '#64748b' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createCDFChart() {
+            const ctx = document.getElementById('cdfChart').getContext('2d');
+            if (charts.cdf) charts.cdf.destroy();
+
+            const labels = [];
+            const empirical = [];
+            const theoretical = [];
+
+            for (let i = 1; i <= 99; i += 2) {
+                labels.push(i);
+                const tCDF = (i - 1) / 98;
+                theoretical.push(Math.round(tCDF * 1000) / 1000);
+                empirical.push(Math.round((tCDF + (rng() - 0.5) * 0.01) * 1000) / 1000);
+            }
+
+            charts.cdf = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Empirical CDF',
+                            data: empirical,
+                            borderColor: '#3b82f6',
+                            borderWidth: 2,
+                            pointRadius: 1,
+                            tension: 0
+                        },
+                        {
+                            label: 'Theoretical Uniform CDF',
+                            data: theoretical,
+                            borderColor: '#f59e0b',
+                            borderDash: [6, 3],
+                            borderWidth: 2,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            title: { display: true, text: 'Cumulative Probability', color: '#64748b' },
+                            grid: { color: 'rgba(45,63,82,0.3)' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Billing Quantity', color: '#64748b' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== TABLE POPULATION ====================
+
+        function populateCustomerTable() {
+            const tbody = document.getElementById('customerTableBody');
+            tbody.innerHTML = '';
+
+            const allCustomers = [];
+            for (let i = 0; i < 50; i++) {
+                const c = i < topCustomers.length ? topCustomers[i] : {
+                    id: `IS${String(Math.floor(rng() * 999)).padStart(3, '0')}`,
+                    volume: Math.round(95000 + rng() * 10000),
+                    transactions: Math.round(1900 + rng() * 200),
+                    avgOrder: Math.round((49 + rng() * 2) * 100) / 100,
+                    tier: i < 5 ? 'Platinum' : i < 15 ? 'Gold' : i < 35 ? 'Silver' : 'Bronze'
+                };
+                allCustomers.push(c);
+            }
+
+            allCustomers.forEach(c => {
+                const tr = document.createElement('tr');
+                const tierClass = c.tier === 'Platinum' ? 'high-velocity' : c.tier === 'Gold' ? 'stable' : c.tier === 'Silver' ? 'warning' : 'critical';
+                tr.innerHTML = `
+            <td style="font-weight:600;">${c.id}</td>
+            <td>${c.volume.toLocaleString()}</td>
+            <td>${c.transactions.toLocaleString()}</td>
+            <td>${c.avgOrder}</td>
+            <td><span class="badge ${tierClass}">${c.tier}</span></td>
+        `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function populateSKUTable() {
+            const tbody = document.getElementById('skuTableBody');
+            tbody.innerHTML = '';
+
+            const allSKUs = [];
+            for (let i = 0; i < 50; i++) {
+                const s = i < topSKUs.length ? topSKUs[i] : {
+                    id: `${String.fromCharCode(65 + Math.floor(rng() * 10))}${String(Math.floor(rng() * 999)).padStart(3, '0')}`,
+                    volume: Math.round(4500 + rng() * 2000),
+                    transactions: Math.round(90 + rng() * 40),
+                    classification: 'Standard'
+                };
+                allSKUs.push(s);
+            }
+
+            allSKUs.forEach(s => {
+                const tr = document.createElement('tr');
+                const cls = s.classification === 'High Velocity' ? 'high-velocity' :
+                    s.classification === 'High Stability' ? 'stable' : 'warning';
+                tr.innerHTML = `
+            <td style="font-weight:600;">${s.id}</td>
+            <td>${s.volume.toLocaleString()}</td>
+            <td>${s.transactions.toLocaleString()}</td>
+            <td><span class="badge ${cls}">${s.classification}</span></td>
+        `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ==================== UPDATE FUNCTIONS ====================
+
+        function updateKPIs() {
+            const filtered = getFilteredDailyData();
+            const totalTxns = filtered.reduce((s, d) => s + d.transactions, 0);
+            const totalVol = filtered.reduce((s, d) => s + d.volume, 0);
+            const avgDaily = Math.round(totalVol / filtered.length);
+
+            document.getElementById('kpi-transactions').textContent = totalTxns.toLocaleString();
+            document.getElementById('kpi-daily-avg').textContent = avgDaily.toLocaleString();
+            document.getElementById('kpi-opdays').textContent = filtered.length;
+            document.getElementById('kpi-rolling7').textContent = avgDaily.toLocaleString();
+        }
+
+        function updateAllCharts() {
+            const container = document.querySelector('.page-content.active');
+            if (!container) return;
+
+            container.classList.add('refreshing');
+
+            setTimeout(() => {
+                updateKPIs();
+
+                const pageId = container.id.replace('page-', '');
+
+                switch (pageId) {
+                    case 'overview':
+                        createMonthlyTrendChart();
+                        createDistributionChart();
+                        createTopSKUChart();
+                        createTopCustomerChart();
+                        break;
+                    case 'timeseries':
+                        createDailyVolumeChart();
+                        createDOWChart();
+                        createQuarterlyChart();
+                        break;
+                    case 'customers':
+                        createCustomerScatterChart();
+                        createCustomerSegmentChart();
+                        populateCustomerTable();
+                        break;
+                    case 'inventory':
+                        createSKUVelocityChart();
+                        createSKUDistributionChart();
+                        populateSKUTable();
+                        break;
+                    case 'anomaly':
+                        createAnomalyChart();
+                        createVarianceHeatmap();
+                        createQQPlot();
+                        break;
+                    case 'forecasting':
+                        createForecastChart();
+                        createModelComparisonChart();
+                        createResidualChart();
+                        break;
+                    case 'statistics':
+                        createDistributionCompareChart();
+                        createCDFChart();
+                        break;
+                }
+
+                container.classList.remove('refreshing');
+                showNotification('Dashboard updated for selected time range');
+            }, 300);
+        }
+
+        // ==================== EVENT HANDLERS ====================
+
+        // Navigation
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function () {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                this.classList.add('active');
+
+                const pageId = this.dataset.page;
+                document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+                document.getElementById(`page-${pageId}`).classList.add('active');
+
+                document.getElementById('pageTitle').textContent = this.textContent.trim();
+
+                // Close sidebar on mobile
+                if (window.innerWidth <= 768) {
+                    document.getElementById('sidebar').classList.remove('open');
+                }
+
+                updateAllCharts();
+            });
+        });
+
+        // Menu toggle
+        document.getElementById('menuToggle').addEventListener('click', () => {
+            const sidebar = document.getElementById('sidebar');
+            const main = document.getElementById('mainContent');
+
+            if (window.innerWidth <= 768) {
+                sidebar.classList.toggle('open');
+            } else {
+                sidebar.classList.toggle('collapsed');
+                main.classList.toggle('expanded');
+            }
+        });
+
+        // Time range buttons
+        document.querySelectorAll('.time-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+
+                currentRange = this.dataset.range;
+                const { start, end } = calculateRangeFromPreset(currentRange);
+                customStartDate = start;
+                customEndDate = end;
+
+                document.getElementById('startDate').value = start.toISOString().split('T')[0];
+                document.getElementById('endDate').value = end.toISOString().split('T')[0];
+
+                updateAllCharts();
+            });
+        });
+
+        // Custom date range
+        document.getElementById('applyDateRange').addEventListener('click', () => {
+            const start = new Date(document.getElementById('startDate').value);
+            const end = new Date(document.getElementById('endDate').value);
+
+            if (start >= end) {
+                showNotification('Invalid date range. Start must be before end.', 'error');
+                return;
+            }
+
+            customStartDate = start;
+            customEndDate = end;
+
+            // Deactivate preset buttons
+            document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+
+            updateAllCharts();
+        });
+
+        // Export
+        document.getElementById('exportBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('exportMenu').classList.toggle('open');
+        });
+
+        document.addEventListener('click', () => {
+            document.getElementById('exportMenu').classList.remove('open');
+        });
+
+        function exportData(format) {
+            showNotification(`Exporting data as ${format.toUpperCase()}...`);
+            // Simulated export
+            setTimeout(() => showNotification(`${format.toUpperCase()} export complete!`), 1000);
+        }
+
+        // Table search
+        document.getElementById('customerSearch')?.addEventListener('input', function () {
+            const query = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#customerTableBody tr');
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        });
+
+        document.getElementById('skuSearch')?.addEventListener('input', function () {
+            const query = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#skuTableBody tr');
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        });
+
+        // Table sorting
+        function sortTable(tableId, colIndex) {
+            const table = document.getElementById(tableId);
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+
+            const isNumeric = colIndex > 0 && colIndex < 4;
+
+            rows.sort((a, b) => {
+                let aVal = a.cells[colIndex].textContent.trim();
+                let bVal = b.cells[colIndex].textContent.trim();
+
+                if (isNumeric) {
+                    aVal = parseFloat(aVal.replace(/,/g, ''));
+                    bVal = parseFloat(bVal.replace(/,/g, ''));
+                    return bVal - aVal;
+                }
+                return aVal.localeCompare(bVal);
+            });
+
+            // Toggle direction
+            if (table.dataset.sortCol === String(colIndex) && table.dataset.sortDir === 'desc') {
+                rows.reverse();
+                table.dataset.sortDir = 'asc';
+            } else {
+                table.dataset.sortCol = colIndex;
+                table.dataset.sortDir = 'desc';
+            }
+
+            rows.forEach(r => tbody.appendChild(r));
+        }
+
+        // Chart type toggle
+        function toggleChartType(chartKey, type) {
+            if (charts[chartKey]) {
+                charts[chartKey].config.type = type;
+                charts[chartKey].update();
+            }
+            // Update button states
+            event.target.parentElement.querySelectorAll('.chart-action-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        // Moving average toggle
+        function toggleMovingAvg(days) {
+            if (!charts.dailyVolume) return;
+            const dsIndex = days === 7 ? 1 : 2;
+            const ds = charts.dailyVolume.data.datasets[dsIndex];
+            ds.hidden = !ds.hidden;
+            charts.dailyVolume.update();
+
+            const btnId = days === 7 ? 'toggleMA7' : 'toggleMA30';
+            document.getElementById(btnId).classList.toggle('active');
+        }
+
+        // Forecast model switch
+        function showForecastModel(model) {
+            event.target.parentElement.querySelectorAll('.chart-action-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+
+            const errors = { arima: 1250, prophet: 1310, lstm: 1820 };
+            const colors = { arima: '#10b981', prophet: '#3b82f6', lstm: '#ef4444' };
+            const names = { arima: 'ARIMA', prophet: 'Prophet', lstm: 'LSTM' };
+
+            if (charts.forecast) {
+                const ds = charts.forecast.data.datasets[1];
+                ds.label = `${names[model]} Forecast`;
+                ds.borderColor = colors[model];
+
+                // Regenerate predictions with different error levels
+                const actual = charts.forecast.data.datasets[0].data;
+                const newPredicted = actual.map(v => v + Math.round((rng() - 0.5) * errors[model] * 2));
+                ds.data = newPredicted;
+
+                charts.forecast.data.datasets[2].data = newPredicted.map(v => v + errors[model] * 1.2);
+                charts.forecast.data.datasets[3].data = newPredicted.map(v => v - errors[model] * 1.2);
+
+                charts.forecast.data.datasets[2].borderColor = colors[model].replace(')', ',0.2)').replace('rgb', 'rgba');
+                charts.forecast.data.datasets[3].borderColor = colors[model].replace(')', ',0.2)').replace('rgb', 'rgba');
+
+                charts.forecast.update();
+            }
+        }
+
+        // Notification
+        function showNotification(message) {
+            const el = document.getElementById('notification');
+            el.textContent = '✓ ' + message;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 2500);
+        }
+
+        // ==================== INITIALIZATION ====================
+
+        window.addEventListener('load', () => {
+            // Hide loader
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }, 800);
+
+            // Initialize overview charts
+            setTimeout(() => {
+                createMonthlyTrendChart();
+                createDistributionChart();
+                createTopSKUChart();
+                createTopCustomerChart();
+            }, 900);
+        });
+
+        // Resize handler
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                Object.values(charts).forEach(c => {
+                    if (c && c.resize) c.resize();
+                });
+            }, 250);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.getElementById('exportMenu').classList.remove('open');
+            }
+            if (e.ctrlKey && e.key === 'r') {
+                e.preventDefault();
+                updateAllCharts();
+            }
+        });
+
+        // Auto-refresh simulation (every 30s)
+        setInterval(() => {
+            const liveDot = document.querySelector('.live-dot');
+            liveDot.style.background = '#f59e0b';
+            setTimeout(() => { liveDot.style.background = '#10b981'; }, 500);
+        }, 30000);
+    </script>
+</body>
+
+</html>
